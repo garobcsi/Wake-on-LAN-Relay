@@ -2,10 +2,10 @@ import time
 import wifi
 import socketpool
 import binascii
-import os
 import board
 import digitalio
 import microcontroller
+import supervisor
 
 # --- CONFIGURATION ---
 
@@ -25,7 +25,12 @@ TARGET_IP_ADDRESS = "192.168.1.255"
 # 4. The Port (Standard WoL is 9 or 7)
 PORT = 9 
 
-# --- HARDWARE SETUP (LED STABILITY FIX) ---
+# 5. USB DETECTION SETTING
+# If True: The code will NOT run network logic when plugged into a computer.
+# If False: The code will run even if plugged into a computer (useful for debugging).
+STOP_ON_USB_CONNECTION = True
+
+# --- HARDWARE SETUP ---
 try:
     led = digitalio.DigitalInOut(board.LED)
     led.direction = digitalio.Direction.OUTPUT
@@ -40,19 +45,31 @@ def create_magic_packet(mac_address):
     if len(mac_cleaned) != 12:
         raise ValueError(f"Invalid MAC Address format: {mac_address}")
     mac_bytes = binascii.unhexlify(mac_cleaned)
-    # Magic Packet = 6 bytes of FF + 16 repetitions of the Target MAC
     return b'\xff' * 6 + mac_bytes * 16
 
-def blink_led_safe(times):
+def blink_led_safe(times, speed=0.1):
     if led is None: return
     try:
         for _ in range(times):
             led.value = True
-            time.sleep(0.1)
+            time.sleep(speed)
             led.value = False
-            time.sleep(0.1)
+            time.sleep(speed)
     except Exception:
         pass 
+
+# --- USB CHECK ---
+
+if STOP_ON_USB_CONNECTION and supervisor.runtime.usb_connected:
+    print("------------------------------------------------")
+    print("USB DATA CONNECTION DETECTED")
+    print("WoL Relay is PAUSED to allow coding/editing.")
+    print("Unplug from PC and use a wall charger to run.")
+    print("------------------------------------------------")
+    
+    while True:
+        blink_led_safe(10, speed=0.5) 
+        time.sleep(1)
 
 # --- NETWORK SETUP ---
 
@@ -85,7 +102,6 @@ except Exception as e:
 
 while True:
     try:
-        
         buffer = bytearray(1024)
         
         size, sender_address = sock.recvfrom_into(buffer)
