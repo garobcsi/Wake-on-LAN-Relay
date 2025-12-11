@@ -60,7 +60,7 @@ def blink_led_safe(times, speed=0.1):
 
 # --- USB CHECK ---
 
-if STOP_ON_USB_CONNECTION and supervisor.runtime.usb_connected:
+if STOP_ON_USB_CONNECTION and (supervisor.runtime.usb_connected or supervisor.runtime.serial_connected):
     print("------------------------------------------------")
     print("USB DATA CONNECTION DETECTED")
     print("WoL Relay is PAUSED to allow coding/editing.")
